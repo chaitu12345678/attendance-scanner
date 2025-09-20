@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>QR/Barcode Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body>
+  <div id="reader" style="width:100%; max-width:400px;"></div>
+  <script>
+    function onScanSuccess(decodedText) {
+      // Send scanned PRN to parent window
+      window.parent.postMessage({ prn: decodedText }, "*");
+    }
+
+    const html5QrCode = new Html5Qrcode("reader");
+    Html5Qrcode.getCameras().then(cameras => {
+      if (cameras && cameras.length) {
+        html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: 250 },
+          onScanSuccess
+        );
+      } else {
+        document.getElementById("reader").innerText = "No camera found";
+      }
+    });
+  </script>
+</body>
+</html>
