@@ -2,14 +2,36 @@
 <html>
 <head>
   <title>QR/Barcode Scanner</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script
+    src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"
+    integrity="sha384-2QmiRCVNkt8O3PJkVvtGdW29/3RlMoga2KA6dfCYO16iU7Yf3XeWfp4/gnH4gF9M"
+    crossorigin="anonymous"
+  ></script>
 </head>
 <body>
   <div id="reader" style="width:100%; max-width:400px;"></div>
   <script>
+    // Restrict postMessage to the parent origin that embeds this scanner.
+    // Replace with your actual production origin before deploying.
+    const ALLOWED_PARENT_ORIGIN = window.location.origin;
+
+    const PRN_PATTERN = /^[A-Za-z0-9\-]{1,50}$/;
+
+    function sanitizeInput(text) {
+      if (typeof text !== "string") return null;
+      const trimmed = text.trim();
+      if (trimmed.length === 0 || trimmed.length > 50) return null;
+      if (!PRN_PATTERN.test(trimmed)) return null;
+      return trimmed;
+    }
+
     function onScanSuccess(decodedText) {
-      // Send scanned PRN to parent window
-      window.parent.postMessage({ prn: decodedText }, "*");
+      const sanitized = sanitizeInput(decodedText);
+      if (!sanitized) {
+        console.warn("Rejected invalid scan input");
+        return;
+      }
+      window.parent.postMessage({ prn: sanitized }, ALLOWED_PARENT_ORIGIN);
     }
 
     const html5QrCode = new Html5Qrcode("reader");
@@ -23,6 +45,8 @@
       } else {
         document.getElementById("reader").innerText = "No camera found";
       }
+    }).catch(err => {
+      document.getElementById("reader").innerText = "Camera access denied";
     });
   </script>
 </body>
