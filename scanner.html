@@ -7,23 +7,48 @@
 <body>
   <div id="reader" style="width:100%; max-width:400px;"></div>
   <script>
+    const readerEl = document.getElementById("reader");
+
+    function showError(message) {
+      readerEl.innerText = message;
+      console.error("[Scanner]", message);
+    }
+
     function onScanSuccess(decodedText) {
-      // Send scanned PRN to parent window
       window.parent.postMessage({ prn: decodedText }, "*");
     }
 
+    function onScanFailure(errorMessage) {
+      // Continuous scan attempts are expected to fail between frames;
+      // log at debug level to avoid noise while still surfacing issues.
+      console.debug("[Scanner] scan frame error:", errorMessage);
+    }
+
     const html5QrCode = new Html5Qrcode("reader");
-    Html5Qrcode.getCameras().then(cameras => {
-      if (cameras && cameras.length) {
-        html5QrCode.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: 250 },
-          onScanSuccess
-        );
-      } else {
-        document.getElementById("reader").innerText = "No camera found";
-      }
-    });
+    Html5Qrcode.getCameras()
+      .then(cameras => {
+        if (cameras && cameras.length) {
+          return html5QrCode.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: 250 },
+            onScanSuccess,
+            onScanFailure
+          );
+        } else {
+          showError("No camera found. Please connect a camera and reload.");
+        }
+      })
+      .catch(err => {
+        if (err.name === "NotAllowedError") {
+          showError("Camera permission denied. Please allow camera access and reload.");
+        } else if (err.name === "NotFoundError") {
+          showError("No camera found. Please connect a camera and reload.");
+        } else if (err.name === "NotReadableError" || err.name === "AbortError") {
+          showError("Camera is in use by another application. Close it and reload.");
+        } else {
+          showError("Unable to start scanner: " + (err.message || err));
+        }
+      });
   </script>
 </body>
 </html>
